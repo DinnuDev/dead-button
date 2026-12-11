@@ -1,0 +1,60 @@
+/* Touch deck: hidden on fine pointers unless forced in settings. */
+#touch-deck { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 10; }
+.touch #touch-deck { display: block; }
+.touch body.is-playing #touch-deck, .touch #touch-deck { pointer-events: none; }
+#touch-deck > * { pointer-events: auto; }
+#look-zone { position: absolute; top: 0; right: 0; bottom: 0; left: 40%; touch-action: none; }
+#joy { --s: calc(132px * var(--touch-scale, 1)); position: absolute; left: calc(28px + var(--safe-l)); bottom: calc(26px + var(--safe-b)); width: var(--s); height: var(--s); border: 1px solid rgba(215,221,226,.22); background: rgba(8,10,12,.25); border-radius: 50%; touch-action: none; }
+#joy-knob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: rgba(215,221,226,.22); border: 1px solid rgba(215,221,226,.45); }
+.tbtn { position: absolute; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--paper); background: rgba(8,10,12,.42); border: 1px solid rgba(215,221,226,.25); touch-action: none; -webkit-user-select: none; user-select: none; }
+.tbtn.is-down { background: rgba(215,221,226,.18); }
+.tbtn.is-on { border-color: var(--cold); color: var(--cold); }
+.tbtn-main { --s: calc(84px * var(--touch-scale, 1)); right: calc(30px + var(--safe-r)); bottom: calc(34px + var(--safe-b)); width: var(--s); height: var(--s); border-radius: 50%; border-color: rgba(210,58,47,.7); }
+.tbtn-main.has-focus { background: rgba(210,58,47,.3); }
+#t-crouch { right: calc(130px * var(--touch-scale, 1) + var(--safe-r)); bottom: calc(26px + var(--safe-b)); width: 72px; height: 40px; }
+#t-run { right: calc(130px * var(--touch-scale, 1) + var(--safe-r)); bottom: calc(76px + var(--safe-b)); width: 72px; height: 40px; }
+.tbar { position: absolute; right: calc(12px + var(--safe-r)); top: calc(10px + var(--safe-t)); display: flex; gap: 6px; }
+.tbar .tbtn { position: static; height: 40px; min-width: 52px; padding: 0 10px; }
+/* Leave room for the touch pause bar under the HUD toasts */
+.touch #toasts { top: calc(60px + var(--safe-t)); }
+.touch #prompt { top: calc(50% + 22px); }
+.touch #subtitle { bottom: calc(120px + var(--safe-b)); }
+.touch #captions { bottom: calc(170px + var(--safe-b)); }
+
+/* Portrait: stage on top, deck below in its own space (handheld layout). */
+.layout-portrait #look-zone { left: 45%; }
+.layout-portrait #joy { --s: min(42vw, 170px); left: 6vw; bottom: auto; top: 50%; transform: translateY(-50%); }
+.layout-portrait .tbtn-main { --s: min(24vw, 96px); right: 8vw; bottom: auto; top: 50%; transform: translateY(-50%); }
+.layout-portrait #t-crouch { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(24px + var(--safe-b)); }
+.layout-portrait #t-run { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(72px + var(--safe-b)); }
+.layout-portrait .tbar { top: 10px; }
+.layout-portrait.touch #subtitle { bottom: 8px; }
+.layout-portrait.touch #captions { bottom: 8px; }
+
+@media (max-height: 420px) {
+  .hud-block { max-width: 40%; }
+  #subtitle .sub-text { font-size: calc(16px * var(--sub-scale) * var(--text-scale)); }
+  .screen { padding: calc(14px + var(--safe-t)) calc(20px + var(--safe-r)) calc(14px + var(--safe-b)) calc(20px + var(--safe-l)); }
+  .menu-col { gap: 14px; }
+  .menu-item { padding: 8px 2px; }
+  .panel-body { padding: 14px; }
+}
+
+/* Touch: subtitles sit low, between the joystick and the action buttons. */
+.touch #subtitle { bottom: calc(10px + var(--safe-b)); width: min(560px, 50%); }
+.touch #choices { bottom: calc(70px + var(--safe-b)); width: min(520px, 54%); }
+.layout-portrait.touch #subtitle { width: 94%; bottom: 6px; }
+.layout-portrait.touch #subtitle .sub-text { font-size: calc(13px * var(--sub-scale) * var(--text-scale)); }
+.layout-portrait .hud-block { max-width: 60%; }
+.layout-portrait .obj-text { font-size: var(--fs-xs); }
+.layout-portrait #toasts { max-width: 60%; }
+.layout-portrait .toast { font-size: var(--fs-xs); padding: 5px 8px; }
+.layout-portrait.touch #choices { bottom: auto; top: 6px; width: 94%; }
+@media (max-height: 460px) {
+  .menu-main { overflow: auto; }
+  .menu-col { justify-content: flex-start; gap: 10px; }
+  .logo { font-size: 26px; letter-spacing: .26em; }
+  .logo br { display: none; }
+  .logo b { margin-left: .4em; }
+  .logo-sub { margin-top: 6px; }
+}

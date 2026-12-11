@@ -1,0 +1,10 @@
+.reduced-motion *, .reduced-motion *::before, .reduced-motion *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+.reduced-motion .fx-grain { display: none; }
+.reduced-motion #stage.distort #gl-host canvas { animation: none; }
+@media (prefers-contrast: more) {
+  :root { --fog: #b4bcc3; --line: #59626a; }
+  #subtitle .sub-text { background: #000; }
+}
+@media (forced-colors: active) {
+  .menu-item.is-sel, .choice.is-sel { outline: 2px solid Highlight; }
+}

@@ -1,0 +1,13 @@
+/* Landscape-first stage. In landscape the stage fills the viewport. In portrait (where the
+   browser will not lock orientation) the stage stays landscape-composed (16:9) at the top
+   and the touch deck sits below it, like a handheld — never a "rotate your device" wall. */
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--ink); }
+#stage { position: relative; flex: 1 1 auto; overflow: hidden; background: #000; contain: strict; }
+#gl-host, #gl-host canvas { position: absolute; inset: 0; display: block; }
+#gl-host canvas { filter: brightness(var(--brightness)); }
+#hud, #overlay, #fx { position: absolute; inset: 0; pointer-events: none; }
+#overlay > * { pointer-events: auto; }
+#screens { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+#screens > * { pointer-events: auto; }
+.layout-portrait #stage { flex: 0 0 auto; width: 100%; height: calc(100vw * 9 / 16); margin-top: var(--safe-t); }
+.layout-portrait #touch-deck { position: relative; flex: 1 1 auto; }
