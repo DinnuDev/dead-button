@@ -63,8 +63,10 @@ export class Game {
 
   #wire() {
     bus.on('settings', (e) => { if (['fov', 'brightness', '*'].includes(e.key)) this.renderer.applySettings(); });
-    bus.on('choice:open', () => { this.choiceOpen = true; });
-    bus.on('choice:close', () => { this.choiceOpen = false; });
+    // While a choice is on screen the touch look zone must not sit on top of the choice
+    // buttons (in landscape it covers most of them), so let taps through to the choices.
+    bus.on('choice:open', () => { this.choiceOpen = true; document.documentElement.classList.add('choice-open'); });
+    bus.on('choice:close', () => { this.choiceOpen = false; document.documentElement.classList.remove('choice-open'); });
     bus.on('screen:close', (n) => { if (n === 0 && this.mode === 'paused') this.resume(); });
     bus.on('action', (a) => this.#onAction(a));
     bus.on('interact', (e) => this.#onInteract(e));
@@ -146,7 +148,7 @@ export class Game {
     document.body.classList.remove('is-menu');
     this.mode = 'loading';
     this.input.enabled = false; this.interaction.setEnabled(false);
-    this.dialogue.play([], { interrupt: true });
+    this.dialogue.play([], { interrupt: true, discard: true });
     this.timers.clear();
     if (replay) { const st = freshState(this.state.data.run); st.replay = true; st.flags = { ...this.state.data.flags }; this.state.load({ ...st, chapter: id }); }
     const def = CHAPTERS.find((c) => c.id === id);
@@ -219,7 +221,7 @@ export class Game {
     this.mode = 'playing'; this.input.enabled = true;
   }
   async toMenu() {
-    this.dialogue.play([], { interrupt: true }); this.timers.clear();
+    this.dialogue.play([], { interrupt: true, discard: true }); this.timers.clear();
     this.chapter = null; this.mode = 'menu'; this.input.enabled = false; this.input.unlockPointer(); this.interaction.setEnabled(false);
     document.body.classList.add('is-menu');
     bus.emit('objective', null);
