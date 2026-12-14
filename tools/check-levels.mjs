@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 // World.js pulls in browser-only texture and material code; swap those for headless stand-ins.
 const stubs = {
   'Materials.js': "import * as T from '" + pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '../vendor/three.module.js')).href + "'; export const mat = () => new T.MeshBasicMaterial(); export const disposeMaterials = () => {}; export const setLowQuality = () => {};",
-  'Textures.js': 'export const textTexture = () => null; export const disposeTextTextures = () => {}; export const getTexture = () => null;',
+  'Textures.js': 'export const textTexture = () => null; export const disposeTextTextures = () => {}; export const getTexture = () => null; export const getMaps = () => ({}); export const glowTexture = () => null; export const aoTexture = () => null; export const shaftTexture = () => null; export const setTextureSize = () => {};',
   'EventBus.js': 'export const bus = { emit() {}, on() {}, off() {} }; export class EventBus {}',
 };
 register('data:text/javascript,' + encodeURIComponent(`

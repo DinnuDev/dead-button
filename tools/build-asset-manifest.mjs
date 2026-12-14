@@ -16,4 +16,10 @@ for (const f of files) hash.update(f).update(readFileSync(join(root, f)));
 const version = hash.digest('hex').slice(0, 12);
 const out = { version, core: ['./', ...files.filter((f) => !isCampaign(f))], campaign: files.filter(isCampaign) };
 writeFileSync(join(root, 'asset-manifest.json'), JSON.stringify(out, null, 1));
+// Stamp the version into the service worker so browsers see a changed file and install the update.
+const swPath = join(root, 'service-worker.js');
+const sw = readFileSync(swPath, 'utf8');
+const stamped = sw.replace(/const BUILD = '[^']*';/, `const BUILD = '${version}';`);
+if (stamped === sw && !sw.includes(`const BUILD = '${version}';`)) throw new Error('service-worker.js: BUILD line not found');
+writeFileSync(swPath, stamped);
 console.log(`asset-manifest.json · v${version} · core ${out.core.length} · campaign ${out.campaign.length}`);
