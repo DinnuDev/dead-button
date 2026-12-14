@@ -27,13 +27,22 @@ export class Dialogue {
   lineDuration(text) { return Math.min(9, 1.4 + text.length * 0.052); }
 
   /** Play an array of lines. Lines: {s, t, if?, do?, pause?}. Returns when finished. */
-  play(lines, { interrupt = false } = {}) {
-    if (interrupt) { this.token++; this.cancelCurrent?.(); bus.emit('voice:stop'); bus.emit('subtitle', null); }
+  play(lines, { interrupt = false, discard = false } = {}) {
+    if (interrupt) {
+      // Lines that were cut off still carry story effects (unlocking a door, setting a flag).
+      // Apply them so an interruption can never soft-lock progress. `discard` is for leaving
+      // the chapter (menu, chapter start), where the old script must not touch the new state.
+      if (!discard) this.#flushPending();
+      this.pending = null;
+      this.token++; this.cancelCurrent?.(); bus.emit('voice:stop'); bus.emit('subtitle', null);
+    }
     const myToken = this.token;
     const run = async () => {
       this.active = true;
-      for (const ln of lines) {
+      this.pending = { lines, next: 0, token: myToken };
+      for (const [i, ln] of lines.entries()) {
         if (myToken !== this.token) break;
+        if (this.pending?.token === myToken) this.pending.next = i + 1;
         if (typeof ln === 'function') { await ln(this.state); continue; }
         if (ln.if && !ln.if(this.state)) continue;
         if (ln.pause) { await new Promise((res) => this.timer(ln.pause, res)); continue; }
@@ -49,11 +58,20 @@ export class Dialogue {
         if (myToken !== this.token) break;
         await new Promise((res) => this.timer(0.22, res));
       }
-      if (myToken === this.token) bus.emit('subtitle', null);
+      if (myToken === this.token) { bus.emit('subtitle', null); this.pending = null; }
       this.active = false;
     };
     this.queue = interrupt ? run() : this.queue.then(run);
     return this.queue;
+  }
+
+  #flushPending() {
+    const p = this.pending; if (!p) return;
+    for (const ln of p.lines.slice(p.next)) {
+      if (!ln || typeof ln === 'function' || ln.pause) continue;
+      if (ln.if && !ln.if(this.state)) continue;
+      try { ln.do?.(this.state); } catch (err) { console.error(err); }
+    }
   }
 
   /** Present a choice. options: [{id, label, if?}] → resolves with chosen id. */
