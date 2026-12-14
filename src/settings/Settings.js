@@ -8,7 +8,7 @@ export const DEFAULT_BINDINGS = {
   pause: ['Escape', 'KeyP'], archive: ['Tab', 'KeyI'], hint: ['KeyH'], objective: ['KeyO'],
 };
 export const DEFAULTS = {
-  master: 0.8, music: 0.6, sfx: 0.8, dialogue: 0.9,
+  master: 0.8, music: 0.6, score: 0.7, sfx: 0.8, dialogue: 0.9,
   brightness: 1.0, textSize: 1.0, sensitivity: 1.0, invertY: false,
   reducedMotion: false, subtitles: true, subtitleSize: 1.0, subtitleBackdrop: true,
   quality: 'auto', fov: 70, showFps: false, hints: true, voiceTexture: true,
