@@ -58,3 +58,21 @@
   .logo b { margin-left: .4em; }
   .logo-sub { margin-top: 6px; }
 }
+
+/* Short landscape phones: keep puzzles fully on screen so every control can be reached. */
+@media (max-height: 500px) {
+  .screen:has(.puz) { padding-top: calc(6px + var(--safe-t)); padding-bottom: calc(6px + var(--safe-b)); }
+  .puz .panel-head { padding: 6px 14px; }
+  .puz-body { padding: 8px 14px; gap: 10px; }
+  .puz-hint { min-height: 0; padding: 4px 14px; }
+  .puz-hint:empty { display: none; }
+  .bk-doc { margin-bottom: 6px; font-size: var(--fs-xs); }
+  .bk-row { padding: 3px 10px; gap: 10px; grid-template-columns: 84px 1fr 56px; }
+  .bk-sw { height: 34px; }
+  .bk-name small { display: inline; margin-left: 8px; }
+  .bk-meter { margin-top: 8px; }
+  .bk > div[style] { margin-top: 6px !important; }
+}
+
+/* Choices sit under the look zone in landscape; while one is open, taps go to the choices. */
+.choice-open #look-zone, .choice-open #t-run, .choice-open #t-crouch { pointer-events: none; }
