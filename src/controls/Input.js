@@ -58,8 +58,17 @@ export class Input {
   #bindMouse() {
     const st = this.stage;
     let dragging = false, last = null;
+    // Phones send a fake "mouse" click after every tap (e.g. on a dialogue choice). Never treat
+    // that as a desktop click: grabbing pointer lock on a touch device freezes all touch input.
+    this.lastTouch = 0;
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      this.lastTouch = performance.now();
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }, true);
+    const fromTouch = (e) => e.sourceCapabilities?.firesTouchEvents || performance.now() - this.lastTouch < 1000;
     st.addEventListener('mousedown', (e) => {
-      if (!this.enabled || e.button !== 0) return;
+      if (!this.enabled || e.button !== 0 || fromTouch(e)) return;
       this.lastDevice = 'keyboard';
       if (document.pointerLockElement !== st && st.requestPointerLock && !this.noPointerLock) {
         const p = st.requestPointerLock();
@@ -75,7 +84,7 @@ export class Input {
       if (this.held.has('interact') && document.pointerLockElement === st) this.#release('interact');
     });
     window.addEventListener('mousemove', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || fromTouch(e)) return;
       if (document.pointerLockElement === st) { this.look.x += e.movementX; this.look.y += e.movementY; }
       else if (dragging && last) { this.look.x += (e.clientX - last.x) * 1.4; this.look.y += (e.clientY - last.y) * 1.4; last = { x: e.clientX, y: e.clientY }; }
     });
@@ -94,7 +103,7 @@ export class Input {
 
     joy.addEventListener('pointerdown', (e) => {
       e.preventDefault(); this.lastDevice = 'touch';
-      joy.setPointerCapture(e.pointerId);
+      try { joy.setPointerCapture(e.pointerId); } catch { /* capture refused: the stick still works without it */ }
       const r = joy.getBoundingClientRect();
       this.touch.joyId = e.pointerId; this.touch.joyOrigin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       moveJoy(e);
@@ -148,7 +157,7 @@ export class Input {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('pointerdown', (e) => {
-        e.preventDefault(); e.stopPropagation(); this.lastDevice = 'touch'; el.setPointerCapture(e.pointerId);
+        e.preventDefault(); e.stopPropagation(); this.lastDevice = 'touch'; try { el.setPointerCapture(e.pointerId); } catch { /* capture refused */ }
         el.classList.add('is-down');
         if (toggle) { this.runToggle = !this.runToggle; el.classList.toggle('is-on', this.runToggle); return; }
         this.#press(action);
