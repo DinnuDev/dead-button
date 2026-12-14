@@ -110,27 +110,39 @@ export class Input {
     joy.addEventListener('pointermove', moveJoy);
     const endJoy = (e) => { if (e.pointerId !== this.touch.joyId) return; this.touch.joyId = null; this.touch.joyVec = { x: 0, y: 0 }; knob.style.transform = ''; };
     joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
+    // If the browser drops the touch without a pointerup (overlay, rotation, OS gesture),
+    // release it anyway; otherwise the stick or the camera stays stuck until reload.
+    joy.addEventListener('lostpointercapture', endJoy);
 
-    lookZone.addEventListener('pointerdown', (e) => {
+    // Look by dragging on the look zone or directly on the game view (the natural gesture,
+    // and the only one in portrait, where the controls sit below the picture).
+    const lookDown = (el) => (e) => {
+      if (e.pointerType === 'mouse') return;
+      // Leave taps on HUD controls inside the game view (choices, subtitle skip) alone.
+      if (el === this.stage && e.target.closest?.('button, a, input, #choices, #subtitle')) return;
       e.preventDefault(); this.lastDevice = 'touch';
       if (this.touch.lookId !== null) return;
-      lookZone.setPointerCapture(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       this.touch.lookId = e.pointerId; this.touch.lookLast = { x: e.clientX, y: e.clientY, t: performance.now(), sx: e.clientX, sy: e.clientY };
-    });
-    lookZone.addEventListener('pointermove', (e) => {
+    };
+    const lookMove = (e) => {
       if (e.pointerId !== this.touch.lookId || !this.enabled) return;
       const l = this.touch.lookLast;
       this.look.x += (e.clientX - l.x) * 2.2; this.look.y += (e.clientY - l.y) * 2.2;
       l.x = e.clientX; l.y = e.clientY;
-    });
+    };
     const endLook = (e) => {
       if (e.pointerId !== this.touch.lookId) return;
       const l = this.touch.lookLast;
-      // A quick tap on the look zone interacts too (natural "tap the thing" gesture).
-      if (l && performance.now() - l.t < 220 && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) < 12) { this.#press('interact'); setTimeout(() => this.#release('interact'), 60); }
-      this.touch.lookId = null;
+      // A quick tap interacts too (natural "tap the thing" gesture).
+      if (e.type === 'pointerup' && this.enabled && l && performance.now() - l.t < 220 && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) < 12) { this.#press('interact'); setTimeout(() => this.#release('interact'), 60); }
+      this.touch.lookId = null; this.touch.lookLast = null;
     };
-    lookZone.addEventListener('pointerup', endLook); lookZone.addEventListener('pointercancel', endLook);
+    for (const el of [lookZone, this.stage]) {
+      el.addEventListener('pointerdown', lookDown(el));
+      el.addEventListener('pointermove', lookMove);
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, endLook);
+    }
 
     const btn = (id, action, { toggle } = {}) => {
       const el = document.getElementById(id);
@@ -199,5 +211,12 @@ export class Input {
   isHeld(a) { return this.held.has(a); }
   endFrame() { this.pressed.clear(); }
   captureNextKey(cb) { this.rebindTarget = cb; }
-  releaseAll() { for (const a of [...this.held]) this.#release(a); this.keys.clear(); this.look.x = this.look.y = 0; }
+  releaseAll() {
+    for (const a of [...this.held]) this.#release(a);
+    this.keys.clear(); this.look.x = this.look.y = 0;
+    // Touches that were down when a menu or puzzle opened must not stay "held" afterwards.
+    Object.assign(this.touch, { joyId: null, joyVec: { x: 0, y: 0 }, lookId: null, lookLast: null });
+    const knob = document.getElementById('joy-knob'); if (knob) knob.style.transform = '';
+    for (const el of document.querySelectorAll('#touch-deck .is-down')) el.classList.remove('is-down');
+  }
 }
