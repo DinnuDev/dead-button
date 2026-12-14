@@ -23,6 +23,7 @@ Upload the folder as-is to any static host (GitHub Pages, Netlify, Cloudflare Pa
 - Serve over **HTTPS**.
 - `.js` must be served as `text/javascript` (all mainstream hosts do this).
 - After changing any file, run `node tools/build-asset-manifest.mjs` so the service worker sees a new version and players get an update notice.
+- After changing a level in `data/chapters/`, run `node tools/check-levels.mjs`. It reports any room, door, trigger or interactable the player can't reach (for example, furniture placed in a doorway). Mark rooms that are only meant to be seen, never entered, with `sealed: true`.
 
 ### Render
 
