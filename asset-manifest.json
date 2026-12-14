@@ -1,5 +1,5 @@
 {
- "version": "271b2ca4eacc",
+ "version": "feb54a7bdf18",
  "core": [
   "./",
   "assets/icons/icon-192-maskable.png",
@@ -14,6 +14,7 @@
   "index.html",
   "manifest.json",
   "src/audio/AudioEngine.js",
+  "src/audio/Music.js",
   "src/chapters/ch01.js",
   "src/chapters/index.js",
   "src/controls/Input.js",
