@@ -33,17 +33,47 @@ async function start() {
   app.classList.remove('is-booting');
   boot.classList.add('out'); setTimeout(() => boot.remove(), 600);
   registerSW();
+  resumeAfterUpdate(game);
+}
+
+// After an update installed at the end of a chapter, offer to carry straight on. A tap is needed
+// anyway: browsers only start audio and fullscreen from a user gesture.
+function resumeAfterUpdate(game) {
+  let flag = null;
+  try { flag = sessionStorage.getItem('deadbutton.resumeAfterUpdate'); sessionStorage.removeItem('deadbutton.resumeAfterUpdate'); } catch { /* */ }
+  if (!flag) return;
+  const el = document.createElement('button');
+  el.className = 'update-resume';
+  el.innerHTML = '<span>UPDATED TO THE LATEST VERSION</span><b>Tap to continue</b><small>Your progress is saved.</small>';
+  el.addEventListener('click', () => { el.remove(); game.continueGame(); }, { once: true });
+  document.body.appendChild(el);
 }
 
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-  navigator.serviceWorker.register('./service-worker.js').then((reg) => {
-    reg.addEventListener('updatefound', () => {
-      const nw = reg.installing;
-      nw?.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && navigator.serviceWorker.controller) bus.emit('toast', { title: 'Update ready', text: 'A new version is downloaded. It will load next time you open the game.', ms: 7000 });
-      });
-    });
+  // A new version has taken over (its cache replaced the old one). Switch to it at a safe moment:
+  // right away on the main menu, otherwise at the end of the chapter or when returning to the menu
+  // (both right after a save). Opening the game always loads the newest version.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const game = window.__game;
+    if (!hadController || !game) return;
+    game.updateReady = true;
+    if (game.mode === 'menu') game.applyUpdate();
+    else bus.emit('toast', { title: 'Update downloaded', text: 'It will install at the end of this chapter or when you return to the menu. Your progress is kept.', ms: 7000 });
+  });
+  navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }).then((reg) => {
+    // Ask for the new version ourselves when the live build differs from the cached one; browsers
+    // may postpone their own update check for a long time on a busy page or an installed app.
+    const check = async () => {
+      try {
+        const live = (await (await fetch('./asset-manifest.json', { cache: 'no-store' })).json()).version;
+        const cached = (await caches.keys()).includes(`deadbutton-${live}`);
+        if (!cached && !reg.installing && !reg.waiting) await reg.update();
+      } catch { /* offline: try again later */ }
+    };
+    setTimeout(check, 3000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   }).catch((err) => console.warn('[sw] registration failed', err));
 }
 
