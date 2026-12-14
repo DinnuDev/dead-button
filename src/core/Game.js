@@ -192,6 +192,8 @@ export class Game {
     if (next?.playable) {
       s.chapter = nextId; s.checkpoint = 'start'; s.spawn = null;
       if (!s.replay) await this.saves.save('auto', this.snapshot());
+      // A new version was downloaded during this chapter: progress is saved, so switch now.
+      if (this.updateReady && !s.replay) return this.applyUpdate({ resume: true });
       await this.startChapter(nextId, {});
     } else {
       await this.toMenu();
@@ -220,7 +222,15 @@ export class Game {
     if (this.screens.open) return;
     this.mode = 'playing'; this.input.enabled = true;
   }
+  /** Reload into the newly downloaded version. Saves and settings live outside the cache and are kept. */
+  applyUpdate({ resume = false } = {}) {
+    try { if (resume) sessionStorage.setItem('deadbutton.resumeAfterUpdate', '1'); } catch { /* private mode */ }
+    location.reload();
+    return new Promise(() => {});
+  }
+
   async toMenu() {
+    if (this.updateReady) return this.applyUpdate();
     this.dialogue.play([], { interrupt: true, discard: true }); this.timers.clear();
     this.chapter = null; this.mode = 'menu'; this.input.enabled = false; this.input.unlockPointer(); this.interaction.setEnabled(false);
     document.body.classList.add('is-menu');
