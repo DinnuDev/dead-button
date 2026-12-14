@@ -1,6 +1,6 @@
 // Shared material cache. Materials are reused across meshes and disposed with the level.
 import * as THREE from '../../vendor/three.module.js';
-import { getTexture } from './Textures.js';
+import { getMaps } from './Textures.js';
 
 const cache = new Map();
 let lowQuality = false;
@@ -9,19 +9,22 @@ export function setLowQuality(v) { lowQuality = v; }
 export function mat(name) {
   if (cache.has(name)) return cache.get(name);
   const S = (o) => (lowQuality ? new THREE.MeshLambertMaterial(stripPBR(o)) : new THREE.MeshStandardMaterial(o));
+  // Textured surfaces: colour map always; normal + roughness maps on medium/high quality.
+  const T = (tex, o) => S({ ...getMaps(tex, { relief: !lowQuality }), ...o });
   let m;
   switch (name) {
-    case 'panel': m = S({ map: getTexture('panel'), roughness: 0.8, metalness: 0.2 }); break;
-    case 'concrete': m = S({ map: getTexture('concrete'), roughness: 0.95 }); break;
-    case 'grate': m = S({ map: getTexture('grate'), roughness: 0.7, metalness: 0.4 }); break;
-    case 'tile': m = S({ map: getTexture('tile'), roughness: 0.6 }); break;
-    case 'ceiling': m = S({ map: getTexture('ceiling'), roughness: 0.9 }); break;
-    case 'metal': m = S({ map: getTexture('metal'), roughness: 0.45, metalness: 0.6 }); break;
-    case 'darkmetal': m = S({ map: getTexture('darkmetal'), roughness: 0.55, metalness: 0.5 }); break;
-    case 'wood': m = S({ map: getTexture('wood'), roughness: 0.8 }); break;
-    case 'fabric': m = S({ map: getTexture('fabric'), roughness: 1 }); break;
-    case 'frost': m = S({ map: getTexture('frost'), roughness: 0.4, metalness: 0.1 }); break;
-    case 'hazard': m = S({ map: getTexture('hazard'), roughness: 0.8 }); break;
+    case 'panel': m = T('panel', { roughness: 0.8, metalness: 0.2 }); break;
+    case 'concrete': m = T('concrete', { roughness: 0.95 }); break;
+    case 'grate': m = T('grate', { roughness: 0.7, metalness: 0.4 }); break;
+    case 'tile': m = T('tile', { roughness: 0.6 }); break;
+    case 'ceiling': m = T('ceiling', { roughness: 0.9 }); break;
+    case 'metal': m = T('metal', { roughness: 0.45, metalness: 0.6 }); break;
+    case 'darkmetal': m = T('darkmetal', { roughness: 0.55, metalness: 0.5 }); break;
+    case 'wood': m = T('wood', { roughness: 0.8 }); break;
+    case 'fabric': m = T('fabric', { roughness: 1 }); break;
+    case 'frost': m = T('frost', { roughness: 0.4, metalness: 0.1 }); break;
+    case 'hazard': m = T('hazard', { roughness: 0.8 }); break;
+    case 'cardboard': m = T('cardboard', { roughness: 1 }); break;
     case 'black': m = S({ color: 0x0c0e10, roughness: 0.6 }); break;
     case 'plastic': m = S({ color: 0x8a9096, roughness: 0.5 }); break;
     case 'paper': m = S({ color: 0xd8d2c4, roughness: 1 }); break;
@@ -42,5 +45,5 @@ export function mat(name) {
   cache.set(name, m);
   return m;
 }
-function stripPBR(o) { const { roughness, metalness, ...rest } = o; return rest; }
+function stripPBR(o) { const { roughness, metalness, normalMap, roughnessMap, normalScale, ...rest } = o; return rest; }
 export function disposeMaterials() { for (const m of cache.values()) m.dispose(); cache.clear(); }

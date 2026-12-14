@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { settings } from '../settings/Settings.js';
 import { setLowQuality } from './Materials.js';
+import { setTextureSize } from './Textures.js';
 
 export class Renderer {
   constructor(container) {
@@ -14,8 +15,11 @@ export class Renderer {
     this.renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: this.quality === 'high' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
-    this.renderer.shadowMap.enabled = this.quality === 'high';
+    this.renderer.toneMappingExposure = 1.25;
+    // Shadows: always on high; on medium only for desktops (phones keep the frame rate).
+    this.touch = matchMedia('(pointer: coarse)').matches;
+    this.shadows = this.quality === 'high' || (this.quality === 'medium' && !this.touch);
+    this.renderer.shadowMap.enabled = this.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(canvas);
     this.canvas = canvas;
@@ -25,7 +29,28 @@ export class Renderer {
     this.scale = 1;
     this.frameTimes = [];
     setLowQuality(this.quality === 'low');
+    setTextureSize(this.quality === 'low' ? 256 : 512);
+    if (this.quality !== 'low') this.#buildEnvironment();
     this.applySettings();
+  }
+
+  // A soft, dim "facility" reflection environment (ceiling light panels in a dark room), baked once.
+  // Gives metal, glass and wet-looking floors something to reflect without any image files.
+  #buildEnvironment() {
+    const env = new THREE.Scene();
+    const room = new THREE.Mesh(new THREE.BoxGeometry(20, 6, 20), new THREE.MeshBasicMaterial({ color: 0x0b0f12, side: THREE.BackSide }));
+    env.add(room);
+    const panel = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfd6e6).multiplyScalar(3) });
+    for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5], [0, 0]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.6), panel); m.rotation.x = Math.PI / 2; m.position.set(x, 2.9, z); env.add(m);
+    }
+    const warm = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd9a35b).multiplyScalar(0.6) }));
+    warm.position.set(0, 0.5, -9.9); env.add(warm);
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.envMap = pm.fromScene(env, 0.04).texture;
+    pm.dispose(); env.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.scene.environment = this.envMap;
+    this.scene.environmentIntensity = 0.45;
   }
 
   #resolveQuality() {
@@ -45,7 +70,7 @@ export class Renderer {
     this.camera.fov = settings.get('fov');
     this.camera.updateProjectionMatrix();
     const b = settings.get('brightness');
-    this.renderer.toneMappingExposure = 1.1 * b;
+    this.renderer.toneMappingExposure = 1.25 * b;
   }
 
   baseRatio() {

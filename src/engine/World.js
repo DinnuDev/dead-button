@@ -2,7 +2,7 @@
 // exposes a small API that chapter scripts use. All Three.js objects live here.
 import * as THREE from '../../vendor/three.module.js';
 import { mat, disposeMaterials } from './Materials.js';
-import { textTexture, disposeTextTextures } from './Textures.js';
+import { textTexture, disposeTextTextures, glowTexture, aoTexture, shaftTexture } from './Textures.js';
 import { bus } from '../core/EventBus.js';
 import { damp } from '../utils/math.js';
 
@@ -77,6 +77,7 @@ export class World {
     ceil.rotation.x = Math.PI / 2; ceil.position.set(room.x, h, room.z);
     scaleUV(ceil.geometry, room.w / 2, room.d / 2);
     this.root.add(floor, ceil);
+    this.#contactShadows(room, h);
     // Ceiling light strips (emissive, cheap) every ~3m unless disabled
     if (room.strips !== false) {
       const n = Math.max(1, Math.round(room.d / 3.5));
@@ -85,6 +86,30 @@ export class World {
         const strip = box(Math.min(1.6, room.w * 0.4), 0.05, 0.18, room.stripColor || 'glowWhite', room.x, h - 0.03, z);
         strip.userData.strip = room.id;
         this.root.add(strip);
+      }
+    }
+  }
+
+  // Dark gradients where walls meet the floor and ceiling: cheap ambient occlusion that grounds the
+  // room. Thin transparent strips, a few per room, so they cost almost nothing on phones.
+  #contactShadows(room, h) {
+    const tex = aoTexture();
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, fog: true, color: 0x000000 });
+    const m2 = m.clone(); m2.opacity = 0.45;
+    const x0 = room.x - room.w / 2, x1 = room.x + room.w / 2, z0 = room.z - room.d / 2, z1 = room.z + room.d / 2;
+    const W = 0.55;   // width of the shadow band
+    const edges = [[room.x, z0, room.w, 0], [room.x, z1, room.w, Math.PI], [x0, room.z, room.d, -Math.PI / 2], [x1, room.z, room.d, Math.PI / 2]];
+    for (const [cx, cz, len, rot] of edges) {
+      for (const [y, mm, up] of [[0.004, m, true], [h - 0.004, m2, false]]) {
+        const g = new THREE.PlaneGeometry(len, W);
+        const q = new THREE.Mesh(g, mm);
+        q.rotation.set(up ? -Math.PI / 2 : Math.PI / 2, 0, 0); q.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rot);
+        // the gradient's dark edge (v = 1) sits against the wall
+        const inward = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
+        q.position.set(cx + inward.x * W / 2, y, cz + inward.z * W / 2);
+        if (!up) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }
+        q.renderOrder = 1; q.raycast = noRaycast;
+        this.root.add(q);
       }
     }
   }
@@ -166,17 +191,39 @@ export class World {
   addLight(l) {
     const light = new THREE.PointLight(l.color ?? 0xbfd6e6, l.intensity ?? 6, l.distance ?? 9, l.decay ?? 1.6);
     light.position.set(l.x, l.y ?? 2.9, l.z);
-    if (l.shadow && this.r.quality === 'high') { light.castShadow = true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.002; }
+    if (l.shadow && this.r.shadows) {
+      light.castShadow = true;
+      light.shadow.mapSize.set(this.r.quality === 'high' ? 1024 : 512, this.r.quality === 'high' ? 1024 : 512);
+      light.shadow.bias = -0.0015; light.shadow.normalBias = 0.02; light.shadow.radius = 4;
+    }
     this.root.add(light);
     const rec = { data: l, light, base: light.intensity, flicker: l.flicker || 0, on: l.on !== false };
     if (!rec.on) light.intensity = 0;
     if (l.id) this.lights.set(l.id, rec);
+    // Visible light: a soft halo at the source (fake bloom) and, under ceiling lights on
+    // medium/high quality, a faint shaft of light through the haze.
+    const fx = [];
+    if (l.halo !== false) {
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: light.color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+      const size = 0.7 + Math.min(1.6, (l.distance ?? 9) * 0.09);
+      halo.scale.set(size, size, 1); halo.position.set(l.x, (l.y ?? 2.9) - 0.1, l.z); halo.renderOrder = 2; halo.raycast = noRaycast;
+      this.root.add(halo); fx.push([halo.material, 0.55]);
+    }
+    if (l.shaft !== false && this.r.quality !== 'low' && (l.y ?? 2.9) >= 2.6) {
+      const hgt = (l.y ?? 2.9) - 0.05, rad = Math.min(1.6, 0.5 + (l.distance ?? 9) * 0.1);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, rad, hgt, 24, 1, true),
+        new THREE.MeshBasicMaterial({ map: shaftTexture(), color: light.color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
+      shaft.position.set(l.x, hgt / 2, l.z); shaft.renderOrder = 1; shaft.raycast = noRaycast;
+      this.root.add(shaft); fx.push([shaft.material, 0.07]);
+    }
     this.animators.add(() => {
-      if (!rec.on) { light.intensity = 0; return; }
-      if (rec.flicker && !this.r.reducedMotion) {
+      if (!rec.on) light.intensity = 0;
+      else if (rec.flicker && !this.r.reducedMotion) {
         const n = Math.sin(this.time * 23.1 + l.x) * Math.sin(this.time * 7.3 + l.z);
         light.intensity = rec.base * (n > 0.92 - rec.flicker * 0.4 ? 0.25 : 1);
       } else light.intensity = rec.base;
+      const k = Math.min(1.4, light.intensity / 6);   // halo/shaft brightness follows the light
+      for (const [m, a] of fx) { m.opacity = a * k; m.color.copy(light.color); }
     });
     return rec;
   }
@@ -211,6 +258,11 @@ export class World {
     const out = builder(g, p, rec) || {};
     Object.assign(rec, out, { colliders: [] });
     this.root.add(g);
+    if (this.r.shadows) g.traverse((o) => {   // props ground themselves with real shadows
+      if (!o.isMesh) return;
+      const m = o.material;
+      if (m && !m.transparent && !m.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; }
+    });
     g.updateMatrixWorld(true);
     if (out.solid) {
       for (const s of out.solid) { // local [cx, cz, w, d, h]
@@ -257,6 +309,7 @@ export class World {
 }
 
 function aabb(x, z, w, d, y0 = 0, y1 = 3) { return { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, minY: y0, maxY: y1, enabled: true }; }
+function noRaycast() { /* visual effect only: never blocks the interaction ray */ }
 function scaleUV(geo, su, sv) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); }
 
 // ======================================================================
@@ -336,7 +389,7 @@ const PROPS = {
     for (const sx of [-1, 1]) g.add(box(0.04, h, 0.4, 'darkmetal', sx * w / 2, h / 2, 0));
     for (let i = 0; i < 5; i++) {
       g.add(box(w, 0.03, 0.4, 'darkmetal', 0, 0.1 + i * (h - 0.2) / 4, 0));
-      if (i < 4) for (let j = 0; j < 5; j++) if ((i * 7 + j * 3) % 4) g.add(box(0.22, 0.28, 0.3, j % 2 ? 'paper' : 'plastic', -w / 2 + 0.2 + j * (w - 0.3) / 5, 0.26 + i * (h - 0.2) / 4, 0));
+      if (i < 4) for (let j = 0; j < 5; j++) if ((i * 7 + j * 3) % 4) g.add(box(0.22, 0.28, 0.3, j % 2 ? 'cardboard' : 'darkmetal', -w / 2 + 0.2 + j * (w - 0.3) / 5, 0.26 + i * (h - 0.2) / 4, 0));
     }
     return { solid: [[0, 0, w, 0.4, h]] };
   },
