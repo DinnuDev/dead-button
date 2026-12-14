@@ -4,7 +4,7 @@ import { settings, DEFAULT_BINDINGS } from '../settings/Settings.js';
 import { bus } from '../core/EventBus.js';
 import { CHAPTERS } from '../chapters/index.js';
 import { fmtTime } from '../utils/math.js';
-import { offlineStatus } from '../core/Offline.js';
+import { offlineStatus, buildInfo, updateNow } from '../core/Offline.js';
 
 const prettyKey = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow(\w+)/, '$1 arrow').replace(/(Left|Right)$/, (m) => ` (${m.toLowerCase()})`).replace(/^Shift \(/, 'Shift (').trim();
 const BIND_LABELS = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', run: 'Run (hold)', crouch: 'Crouch (toggle)', interact: 'Interact / press', pause: 'Pause', archive: 'Archive', hint: 'Puzzle hint', objective: 'Show objective' };
@@ -31,6 +31,15 @@ export class Menus {
     );
     const foot = h('div', { class: 'menu-foot' }, `${meta.endings.length}/4 endings · ${meta.achievements.length} achievements · v${g.version}`);
     offlineStatus().then((o) => { if (o.supported && o.version) foot.append(o.all ? ' · offline ready' : o.core ? ' · Chapter 1 offline ready, caching the rest' : ' · caching for offline…'); });
+    // Build number and update check (also works in the installed app).
+    buildInfo().then(({ live, running }) => {
+      if (!running) return;
+      foot.append(` · build ${running}`);
+      if (live && live !== running) {
+        const btn = h('button', { class: 'btn update-now', onclick: () => { btn.textContent = 'Updating…'; btn.disabled = true; updateNow(); } }, 'Update now');
+        foot.append(' · ', btn);
+      } else if (live) foot.append(' · up to date');
+    });
     const el = h('div', { class: 'menu-main' }, h('div', { class: 'menu-bg' }),
       h('div', { class: 'menu-col' },
         h('div', {}, h('h1', { class: 'logo', html: 'DEAD<br><b>BUTTON</b>' }), h('div', { class: 'logo-sub' }, 'Lantern Deep · Project Assent')),
@@ -152,7 +161,7 @@ export class Menus {
     };
     const head = (t) => grid.appendChild(h('div', { class: 'set-h' }, t));
     if (tab === 'Audio') {
-      slider('master', 'Master volume', 0, 1, 0.05); slider('music', 'Music & ambience', 0, 1, 0.05);
+      slider('master', 'Master volume', 0, 1, 0.05); slider('score', 'Music', 0, 1, 0.05); slider('music', 'Ambience', 0, 1, 0.05);
       slider('sfx', 'Sound effects', 0, 1, 0.05); slider('dialogue', 'Dialogue', 0, 1, 0.05);
       toggle('voiceTexture', 'Voice texture (abstract)');
       grid.appendChild(h('p', { class: 'dim', style: 'grid-column:1/-1;font-size:var(--fs-xs)' }, 'Characters are not voice-acted. Each voice has a synthesised texture; every word is always shown as text.'));
