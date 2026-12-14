@@ -8,9 +8,9 @@ export default {
   rooms: [
     { id: 'entry', x: 0, z: 0, w: 3, d: 3, h: 3, floor: 'grate', wall: 'concrete' },
     { id: 'wing', x: 0, z: -9.5, w: 4, d: 16, h: 3.4, floor: 'tile', wall: 'panel' },
-    { id: 'b1', x: -4, z: -4.5, w: 4, d: 3, h: 3, floor: 'tile', wall: 'panel' },
-    { id: 'b2', x: -4, z: -8, w: 4, d: 3, h: 3, floor: 'tile', wall: 'panel' },
-    { id: 'b3', x: -4, z: -11.5, w: 4, d: 3, h: 3, floor: 'tile', wall: 'panel', strips: false },
+    { id: 'b1', sealed: true, x: -4, z: -4.5, w: 4, d: 3, h: 3, floor: 'tile', wall: 'panel' },
+    { id: 'b2', sealed: true, x: -4, z: -8, w: 4, d: 3, h: 3, floor: 'tile', wall: 'panel' },
+    { id: 'b3', sealed: true, x: -4, z: -11.5, w: 4, d: 3, h: 3, floor: 'tile', wall: 'panel', strips: false },
     { id: 'b4', x: -4, z: -15, w: 4, d: 3, h: 3, floor: 'grate', wall: 'panel' },
     { id: 'staff', x: 4.5, z: -6, w: 5, d: 5, h: 3, floor: 'wood', wall: 'panel' },
     { id: 'hub', x: 4.5, z: -13, w: 5, d: 5, h: 3, floor: 'grate', wall: 'panel', stripColor: 'glowCold' },

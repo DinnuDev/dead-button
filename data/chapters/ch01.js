@@ -10,7 +10,7 @@ export default {
     { id: 'corr', x: 2.5, z: -7, w: 2.4, d: 6, h: 3.0, floor: 'grate', wall: 'panel' },
     { id: 'ante', x: 0.5, z: -11.5, w: 6.4, d: 3, h: 3.2, floor: 'tile', wall: 'panel' },
     { id: 'beyond', x: 0.5, z: -14.6, w: 2.6, d: 3.2, h: 3, floor: 'grate', wall: 'concrete' },
-    { id: 'exitlift', x: 0, z: 5.5, w: 3, d: 3, h: 3, floor: 'grate', wall: 'concrete', strips: false },
+    { id: 'exitlift', sealed: true, x: 0, z: 5.5, w: 3, d: 3, h: 3, floor: 'grate', wall: 'concrete', strips: false },
   ],
   doors: [
     { id: 'doorUtil', x: 4, z: 1.5, dir: 'z', w: 1.3, locked: true, label: 'UTILITY' },
@@ -34,8 +34,9 @@ export default {
     { type: 'speaker', x: 0.0, z: -3.86, y0: 2.85 },
     { type: 'camera', id: 'cam1', x: 3.75, z: 3.75, rot: 225, sweep: true },
     { type: 'camera', id: 'cam2', x: -3.75, z: -3.75, rot: 45 },
-    { type: 'cabinet', x: 3.4, z: -3.4, w: 0.9 },
-    { type: 'cabinet', x: 2.4, z: -3.4, w: 0.9, h: 1.2 },
+    // Against the east wall, clear of the corridor door (x 1.8–3.2 on the north wall).
+    { type: 'cabinet', x: 3.65, z: -3.3, rot: -90, w: 0.9 },
+    { type: 'cabinet', x: 3.65, z: -2.3, rot: -90, w: 0.9, h: 1.2 },
     { type: 'shelf', x: 3.6, z: 2.8, rot: -90, w: 1.6 },
     { type: 'pipe', x: 0, z: 3.6, len: 8, h: 3.1 },
     { type: 'pipe', x: 0, z: 3.4, len: 8, h: 3.0, r: 0.07 },
