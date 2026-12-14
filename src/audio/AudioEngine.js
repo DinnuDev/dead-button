@@ -3,6 +3,7 @@
 import { bus } from '../core/EventBus.js';
 import { settings } from '../settings/Settings.js';
 import { rand } from '../utils/math.js';
+import { Music } from './Music.js';
 
 const PROFILES = {
   // hum: mains hum freq; air: noise level; key: drone root (Hz); impacts: seconds between distant impacts; mood: 'cold'|'warm'|'dread'
@@ -34,14 +35,15 @@ export class AudioEngine {
     const c = this.ctx;
     this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -18; this.comp.ratio.value = 4;
     this.master = c.createGain(); this.master.connect(this.comp); this.comp.connect(c.destination);
-    this.musicBus = c.createGain(); this.sfxBus = c.createGain(); this.dlgBus = c.createGain();
-    for (const b of [this.musicBus, this.sfxBus, this.dlgBus]) b.connect(this.master);
+    this.musicBus = c.createGain(); this.sfxBus = c.createGain(); this.dlgBus = c.createGain(); this.scoreBus = c.createGain();
+    for (const b of [this.musicBus, this.sfxBus, this.dlgBus, this.scoreBus]) b.connect(this.master);
     // Shared noise buffer
     const len = c.sampleRate * 2; this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
     const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     // Short convolution reverb (procedural impulse) for the "concrete underground" feel
     this.verb = c.createConvolver(); this.verb.buffer = this.#impulse(2.4, 2.8);
     this.verbSend = c.createGain(); this.verbSend.gain.value = 0.35; this.verbSend.connect(this.verb); this.verb.connect(this.master);
+    this.music = new Music(c, this.scoreBus, this.verbSend);
     this.started = true;
     this.applyVolumes();
   }
@@ -59,6 +61,7 @@ export class AudioEngine {
     this.musicBus.gain.setTargetAtTime(s('music'), t, 0.05);
     this.sfxBus.gain.setTargetAtTime(s('sfx'), t, 0.05);
     this.dlgBus.gain.setTargetAtTime(s('dialogue'), t, 0.05);
+    this.scoreBus.gain.setTargetAtTime(s('score') ?? 0.7, t, 0.05);
   }
 
   #noise(dur, { type = 'lowpass', freq = 800, q = 1, gain = 0.3, dest = this.sfxBus, attack = 0.005, verb = 0.2, sweep } = {}) {
@@ -150,6 +153,7 @@ export class AudioEngine {
     if (!this.ctx) { this.pendingAmb = name; return; }
     const p = PROFILES[name] || PROFILES.control;
     const c = this.ctx, t = c.currentTime;
+    this.music?.setMood(name);
     if (this.amb) { const old = this.amb; old.out.gain.setTargetAtTime(0, t, 0.8); setTimeout(() => old.nodes.forEach((n) => { try { n.stop(); } catch { /* */ } }), 4000); clearInterval(old.timer); }
     const out = c.createGain(); out.gain.value = 0; out.connect(this.musicBus); out.gain.setTargetAtTime(1, t, 1.5);
     const nodes = [];
@@ -163,7 +167,7 @@ export class AudioEngine {
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
       const g = c.createGain(); g.gain.value = p.air; n.connect(lp); lp.connect(g); g.connect(out); n.start(); nodes.push(n);
     }
-    if (p.key) { // slow drone pad: detuned pair + fifth, breathing LFO
+    if (p.key && !this.music) { // slow drone pad (only without the score, which now carries the harmony)
       const pad = c.createGain(); pad.gain.value = p.mood === 'dread' ? 0.05 : 0.035; pad.connect(out);
       const lfo = c.createOscillator(); lfo.frequency.value = 0.07; const lg = c.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(pad.gain); lfo.start(); nodes.push(lfo);
       const ratios = p.mood === 'warm' ? [1, 1.5, 2.52] : p.mood === 'dread' ? [1, 1.06, 1.5] : [1, 1.5, 2];
