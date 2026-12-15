@@ -13,11 +13,11 @@ export function mat(name) {
   const T = (tex, o) => S({ ...getMaps(tex, { relief: !lowQuality }), ...o });
   let m;
   switch (name) {
-    case 'panel': m = T('panel', { roughness: 0.8, metalness: 0.2 }); break;
-    case 'concrete': m = T('concrete', { roughness: 0.95 }); break;
-    case 'grate': m = T('grate', { roughness: 0.7, metalness: 0.4 }); break;
-    case 'tile': m = T('tile', { roughness: 0.6 }); break;
-    case 'ceiling': m = T('ceiling', { roughness: 0.9 }); break;
+    case 'panel': m = T('panel', { roughness: 0.8, metalness: 0.1, color: lift(1.55) }); break;
+    case 'concrete': m = T('concrete', { roughness: 0.95, color: lift(1.5) }); break;
+    case 'grate': m = T('grate', { roughness: 0.7, metalness: 0.3, color: lift(1.4) }); break;
+    case 'tile': m = T('tile', { roughness: 0.6, color: lift(1.45) }); break;
+    case 'ceiling': m = T('ceiling', { roughness: 0.9, color: lift(1.5) }); break;
     case 'metal': m = T('metal', { roughness: 0.45, metalness: 0.6 }); break;
     case 'darkmetal': m = T('darkmetal', { roughness: 0.55, metalness: 0.5 }); break;
     case 'wood': m = T('wood', { roughness: 0.8 }); break;
@@ -45,5 +45,7 @@ export function mat(name) {
   cache.set(name, m);
   return m;
 }
+// Room surfaces are painted dark; lift their reflectance so indoor lights actually light the room.
+const lift = (k) => new THREE.Color(k, k, k);
 function stripPBR(o) { const { roughness, metalness, normalMap, roughnessMap, normalScale, ...rest } = o; return rest; }
 export function disposeMaterials() { for (const m of cache.values()) m.dispose(); cache.clear(); }

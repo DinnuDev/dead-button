@@ -47,13 +47,14 @@ export class World {
     const fog = level.fog || { color: 0x07090b, density: 0.06 };
     this.scene.fog = new THREE.FogExp2(fog.color, fog.density);
     this.scene.background = new THREE.Color(fog.color);
-    const hemi = new THREE.HemisphereLight(level.ambient?.sky ?? 0x5d7383, level.ambient?.ground ?? 0x0b0c0d, level.ambient?.intensity ?? 0.55);
+    const hemi = new THREE.HemisphereLight(level.ambient?.sky ?? 0x5d7383, level.ambient?.ground ?? 0x0b0c0d, (level.ambient?.intensity ?? 0.55) * LIGHT_BOOST.ambient);
     this.root.add(hemi); this.hemi = hemi;
     for (const room of level.rooms) this.#buildRoom(room, level);
     this.#buildWalls(level);
     for (const d of level.doors || []) this.#buildDoor(d);
     for (const p of level.props || []) this.addProp(p);
     for (const l of level.lights || []) this.addLight(l);
+    this.#fillDarkRooms(level);
     this.triggers = (level.triggers || []).map((t) => ({ ...t, inside: false, fired: false }));
   }
 
@@ -63,7 +64,7 @@ export class World {
     this.scene.remove(this.root);
     disposeMaterials(); disposeTextTextures();
     this.root = null; this.colliders = []; this.allProps = []; this.interactables.clear(); this.props.clear(); this.doors.clear(); this.lights.clear();
-    this.triggers = []; this.animators.clear();
+    this.triggers = []; this.animators.clear(); this.pulses = new Set();
   }
 
   // ---------- structure ----------
@@ -87,6 +88,51 @@ export class World {
         strip.userData.strip = room.id;
         this.root.add(strip);
       }
+    }
+  }
+
+  // Hint pulse: a breathing ring on the floor under the target and a soft glow on it.
+  pulse(pos, ms = 15000) {
+    if (!this.root) return;
+    const color = new THREE.Color(0xffb45a);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 40), new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(pos.x, 0.03, pos.z); ring.raycast = noRaycast; ring.renderOrder = 3;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    glow.position.copy(pos).setY(pos.y - 0.25); glow.raycast = noRaycast; glow.renderOrder = 3;
+    this.root.add(ring, glow);
+    const start = this.time, end = this.time + ms / 1000;
+    const anim = () => {
+      const t = this.time - start, k = 0.5 + 0.5 * Math.sin(t * 4);
+      const fade = Math.min(1, (end - this.time) / 1.5);
+      ring.scale.setScalar(1 + 0.35 * k); ring.material.opacity = (0.35 + 0.45 * (1 - k)) * fade;
+      glow.scale.setScalar(0.8 + 0.4 * k); glow.material.opacity = (0.25 + 0.3 * k) * fade;
+      if (this.time >= end) this.#endPulse(rec);
+    };
+    const rec = { ring, glow, anim };
+    (this.pulses ||= new Set()).add(rec); this.animators.add(anim);
+  }
+  #endPulse(rec) { this.animators.delete(rec.anim); rec.ring.removeFromParent(); rec.glow.removeFromParent(); rec.ring.geometry.dispose(); rec.ring.material.dispose(); rec.glow.material.dispose(); this.pulses.delete(rec); }
+  clearPulses() { for (const rec of [...(this.pulses || [])]) this.#endPulse(rec); }
+
+  // Rooms the level left without any light get a soft ceiling fill light, within a budget so phones
+  // keep their frame rate (every real light adds cost to every pixel).
+  #fillDarkRooms(level) {
+    const budget = this.r.quality === 'low' ? 2 : (this.r.touch ? 3 : 6);
+    let added = 0;
+    for (const r of level.rooms) {
+      if (added >= budget || r.sealed || r.dark) continue;
+      const inside = (level.lights || []).filter((l) => Math.abs(l.x - r.x) <= r.w / 2 && Math.abs(l.z - r.z) <= r.d / 2);
+      // Big rooms with a single light get a second one on desktops (phones: unlit rooms only).
+      if (inside.length && (this.r.touch || this.r.quality === 'low' || inside.length > 1 || r.w * r.d < 30)) continue;
+      if (inside.length) {   // place it on the far side of the room from the existing light
+        const l0 = inside[0], h2 = r.h ?? 3;
+        const fx = r.w >= r.d ? r.x + Math.sign(r.x - l0.x || 1) * r.w / 4 : r.x, fz = r.w >= r.d ? r.z : r.z + Math.sign(r.z - l0.z || 1) * r.d / 4;
+        this.addLight({ x: fx, y: h2 - 0.15, z: fz, color: l0.color ?? 0xc9d4da, intensity: (l0.intensity ?? 6) * 0.45, distance: Math.max(r.w, r.d), shaft: false, on: l0.on });
+        added++; continue;
+      }
+      const h = r.h ?? 3;
+      this.addLight({ x: r.x, y: h - 0.15, z: r.z, color: r.fillColor ?? 0xc9d4da, intensity: 1.6 + r.w * r.d * 0.06, distance: Math.max(r.w, r.d) * 1.5, shaft: false });
+      added++;
     }
   }
 
@@ -189,7 +235,7 @@ export class World {
 
   // ---------- lights ----------
   addLight(l) {
-    const light = new THREE.PointLight(l.color ?? 0xbfd6e6, l.intensity ?? 6, l.distance ?? 9, l.decay ?? 1.6);
+    const light = new THREE.PointLight(l.color ?? 0xbfd6e6, (l.intensity ?? 6) * LIGHT_BOOST.intensity, (l.distance ?? 9) * LIGHT_BOOST.distance, l.decay ?? 1.6);
     light.position.set(l.x, l.y ?? 2.9, l.z);
     if (l.shadow && this.r.shadows) {
       light.castShadow = true;
@@ -208,6 +254,18 @@ export class World {
       const size = 0.7 + Math.min(1.6, (l.distance ?? 9) * 0.09);
       halo.scale.set(size, size, 1); halo.position.set(l.x, (l.y ?? 2.9) - 0.1, l.z); halo.renderOrder = 2; halo.raycast = noRaycast;
       this.root.add(halo); fx.push([halo.material, 0.55]);
+    }
+    // A ceiling fixture you can see: dark housing with a diffuser that glows with the light.
+    const room = this.level?.rooms?.find((r) => Math.abs(l.x - r.x) <= r.w / 2 && Math.abs(l.z - r.z) <= r.d / 2);
+    const ceilingY = room ? (room.h ?? 3) : null;
+    if (l.fixture !== false && ceilingY && (l.y ?? 2.9) >= ceilingY - 0.5) {
+      const y = ceilingY - 0.065;   // mounted on the ceiling, not floating at the light's height
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 0.34), mat('darkmetal'));
+      housing.position.set(l.x, y + 0.03, l.z); housing.raycast = noRaycast; this.root.add(housing);
+      const diffuser = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.26), new THREE.MeshBasicMaterial({ color: light.color.clone(), toneMapped: false }));
+      diffuser.rotation.x = Math.PI / 2; diffuser.position.set(l.x, y - 0.005, l.z); diffuser.raycast = noRaycast; this.root.add(diffuser);
+      const lit = light.color.clone();
+      fx.push([{ set opacity(v) { diffuser.material.color.copy(lit).multiplyScalar(0.25 + Math.min(1.6, v * 1.6)); }, color: new THREE.Color() }, 0.7]);
     }
     if (l.shaft !== false && this.r.quality !== 'low' && (l.y ?? 2.9) >= 2.6) {
       const hgt = (l.y ?? 2.9) - 0.05, rad = Math.min(1.6, 0.5 + (l.distance ?? 9) * 0.1);
@@ -234,7 +292,7 @@ export class World {
     if (color !== undefined) rec.light.color.set(color);
     if (flicker !== undefined) rec.flicker = flicker;
   }
-  setAmbient(intensity, sky) { if (this.hemi) { this.hemi.intensity = intensity; if (sky !== undefined) this.hemi.color.set(sky); } }
+  setAmbient(intensity, sky) { if (this.hemi) { this.hemi.intensity = intensity * LIGHT_BOOST.ambient; if (sky !== undefined) this.hemi.color.set(sky); } }
   setStrips(on, roomId) { this.root.traverse((o) => { if (o.userData.strip && (!roomId || o.userData.strip === roomId)) o.visible = on; }); }
 
   // ---------- interactables ----------
@@ -310,6 +368,8 @@ export class World {
 }
 
 function aabb(x, z, w, d, y0 = 0, y1 = 3) { return { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, minY: y0, maxY: y1, enabled: true }; }
+// Indoor lighting levels relative to the level data: brighter base fill, stronger and wider lights.
+const LIGHT_BOOST = { ambient: 3.6, intensity: 1.45, distance: 1.4 };
 function noRaycast() { /* visual effect only: never blocks the interaction ray */ }
 function scaleUV(geo, su, sv) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); }
 
