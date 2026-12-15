@@ -71,6 +71,17 @@ for (const file of readdirSync(join(root, 'data/chapters')).filter((f) => f.ends
     const sides = d.dir === 'x' ? [[d.x, d.z - 0.5], [d.x, d.z + 0.5]] : [[d.x - 0.5, d.z], [d.x + 0.5, d.z]];
     for (const [x, z] of sides) if (!inSealed(x, z) && !reach(x, z)) problems.push(`door "${d.id}" is blocked on the side at (${x}, ${z})`);
   }
+  // Doorways must be visibly clear, not just passable: no prop may stand in the opening
+  // (full width plus the frame) or within 0.9 m in front of or behind it.
+  for (const d of level.doors || []) {
+    const half = (d.w ?? 1.3) / 2 + 0.15, depth = 0.9;
+    const zone = d.dir === 'x' ? { minX: d.x - half, maxX: d.x + half, minZ: d.z - depth, maxZ: d.z + depth } : { minX: d.x - depth, maxX: d.x + depth, minZ: d.z - half, maxZ: d.z + half };
+    for (const p of world.allProps || []) for (const c of p.colliders || []) {
+      if (c.maxY < 0.1 || c.minY > 2.2) continue;
+      if (c.maxX > zone.minX && c.minX < zone.maxX && c.maxZ > zone.minZ && c.minZ < zone.maxZ)
+        problems.push(`door "${d.id}": ${p.data.type}${p.data.id ? ` "${p.data.id}"` : ''} at (${p.data.x}, ${p.data.z}) stands in or next to the doorway`);
+    }
+  }
   for (const t of level.triggers || []) if (!anyIn(t.x, t.z, t.w, t.d)) problems.push(`trigger "${t.id}" cannot be entered`);
   for (const it of world.interactables.values()) {
     if (it.kind === 'door' || inSealed(it.pos.x, it.pos.z)) continue;
