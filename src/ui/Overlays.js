@@ -128,8 +128,11 @@ export function openPuzzle(game, puzzle, ctx) {
     const hintBtn = h('button', { class: 'btn ghost', onclick: () => showHint() }, 'Hint');
     const showHint = () => {
       if (!puzzle.hints?.length) return;
-      if (hintLevel >= puzzle.hints.length) { hintEl.textContent = puzzle.hints.at(-1); return; }
-      hintEl.textContent = `Hint ${hintLevel + 1}/${puzzle.hints.length}: ${puzzle.hints[hintLevel]}`;
+      const n = Math.min(hintLevel + 1, puzzle.hints.length);
+      // Visual hints: the puzzle highlights what matters itself; the text stays as a screen-reader label.
+      if (puzzle.visualHint) { hintEl.textContent = ''; hintEl.setAttribute('aria-label', puzzle.hints[n - 1]); puzzle.visualHint(n, hintEl); }
+      else hintEl.textContent = `Hint ${n}/${puzzle.hints.length}: ${puzzle.hints[n - 1]}`;
+      if (hintLevel >= puzzle.hints.length) return;
       hintLevel++; game.state.observe('hintsUsed'); ctx?.onHint?.(hintLevel);
     };
     const el = h('div', {}, h('div', { class: 'puz', role: 'dialog', 'aria-label': puzzle.title },

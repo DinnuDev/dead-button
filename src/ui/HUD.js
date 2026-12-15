@@ -1,5 +1,6 @@
 // In-game HUD: interaction prompt, objective, toasts, audio captions, subtitles, choices,
 // hold ring, chapter cards, save indicator. Listens to the event bus only.
+import { ICONS } from './Beacons.js';
 import { bus } from '../core/EventBus.js';
 import { settings } from '../settings/Settings.js';
 import { esc, wait } from '../utils/math.js';
@@ -23,7 +24,9 @@ export class HUD {
     bus.on('subtitle', (s) => this.subtitle(s));
     bus.on('choice:show', (c) => this.showChoice(c));
     bus.on('saved', (s) => { if (!s.ok) return; this.save.textContent = s.slot === 'auto' ? 'Autosaved' : `Saved · slot ${s.slot}`; this.save.classList.add('is-on'); clearTimeout(this.saveT); this.saveT = setTimeout(() => this.save.classList.remove('is-on'), 1800); });
-    bus.on('device', () => this.#focus(this.focus));
+    bus.on('device', () => { this.#focus(this.focus); this.#hintChip(); });
+    this.chip = document.createElement('div'); this.chip.id = 'hint-chip'; this.chip.setAttribute('aria-hidden', 'true');
+    this.hud.appendChild(this.chip); this.#hintChip();
     this.sub.addEventListener('click', () => bus.emit('dialogue:skip'));
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' && this.sub.classList.contains('is-on') && !this.choiceActive) { e.preventDefault(); bus.emit('dialogue:skip'); }
@@ -41,6 +44,9 @@ export class HUD {
     return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Left', '').replace('Right', '').replace('Arrow', '');
   }
 
+  // Desktop/gamepad counterpart of the pulsing touch Hint button (shown by the stuck nudge).
+  #hintChip() { const k = this.keyLabel('hint'); this.chip.innerHTML = `${ICONS.eye}<span>Hint</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}`; }
+
   #focus(f) {
     this.focus = f;
     this.hud.classList.toggle('has-focus', !!f);
@@ -49,7 +55,9 @@ export class HUD {
     const k = this.keyLabel('interact');
     const hold = f.kind === 'button' ? '<span class="p-sub">tap · hold · or wait</span>' : '';
     this.prompt.className = `is-on k-${f.kind}`;
-    this.prompt.innerHTML = `${k ? `<kbd>${esc(k)}</kbd>` : ''}${esc(f.prompt)}${hold}`;
+    // An icon says what kind of thing it is at a glance (same icons as the hint markers).
+    const icon = ICONS[{ door: 'door', document: 'read', recording: 'eye', terminal: 'eye', puzzle: 'hand', item: 'hand', button: 'hand', inspect: 'eye' }[f.kind] || 'hand'];
+    this.prompt.innerHTML = `<span class="p-icon">${icon}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}${esc(f.prompt)}${hold}`;
   }
 
   setObjective(o) {
