@@ -37,7 +37,7 @@ export default {
     // Against the east wall, clear of the corridor door (x 1.8–3.2 on the north wall).
     { type: 'cabinet', x: 3.65, z: -3.3, rot: -90, w: 0.9 },
     { type: 'cabinet', x: 3.65, z: -2.3, rot: -90, w: 0.9, h: 1.2 },
-    { type: 'shelf', x: 3.6, z: 2.8, rot: -90, w: 1.6 },
+    { type: 'shelf', x: 3.6, z: 3.3, rot: -90, w: 1.1 },    // in the corner, clear of the utility door (z 0.85–2.15)
     { type: 'pipe', x: 0, z: 3.6, len: 8, h: 3.1 },
     { type: 'pipe', x: 0, z: 3.4, len: 8, h: 3.0, r: 0.07 },
     { type: 'sign', x: -3.88, z: -2.2, rot: 90, y0: 2.6, w: 1.0, h: 0.22, text: 'L1 · ASSENT', size: 70, color: '#8a949c' },
