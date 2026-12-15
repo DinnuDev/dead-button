@@ -69,15 +69,15 @@ export default {
     ctx.world.addProp({ type: 'marker', x: t.x, z: t.z, w: 0.9, d: 0.9, color: 0x8fc2dc });
   },
 
-  onHint(ctx) {
+  onHint(ctx) {   // visual: marks the thing to use or the way to go (ui/Beacons.js)
     const done = ctx.s.flags['ch02.marks'] || [];
-    let t = 'Head north to Junction B and the lift.';
-    if (!done.includes('A')) t = 'Mark A: the placards on the booth windows describe each subject. Which one refused? Stand at that window.';
-    else if (!done.includes('B')) t = 'Mark B: the staff room on the east side has a coffee machine. Stand in front of it.';
-    else if (!done.includes('C')) t = 'Mark C: the camera hub terminal has a log of session four. It says where you stopped, and under which camera.';
-    else if (!ctx.has('cardL2')) t = 'The lift wants a staff card. Check the staff room table.';
-    ctx.toast(t, { title: 'Hint', ms: 6000 }); ctx.observe('hintsUsed');
+    if (!done.includes('A')) ctx.hint({ targets: ['placard1', 'placard2', 'placard3'], label: 'Read', icon: 'eye' });
+    else if (!done.includes('B')) ctx.hint({ targets: ['coffee'], label: 'Stand here', icon: 'walk' });
+    else if (!done.includes('C')) ctx.hint({ targets: ['hubTerm'], label: 'Hub terminal', icon: 'hand' });
+    else if (!ctx.has('cardL2')) ctx.hint({ targets: ['cardL2'], label: 'Staff card', icon: 'card' });
+    else ctx.hint({ targets: ['doorLift'], label: 'Lift', icon: 'lift' });
   },
+
 
   update(dt, ctx) {
     const f = (k) => ctx.flag(k);

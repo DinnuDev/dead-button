@@ -72,16 +72,14 @@ export default {
     }
   },
 
-  onHint(ctx) {
+  onHint(ctx) {   // visual: marks the thing to use or the way to go (ui/Beacons.js)
     const f = (k) => ctx.flag(k);
-    let t;
-    if (!this.pressed && !f('ch01.refused')) t = 'The red button is in the middle of the room. Press it — or don\'t, and see how long you can wait.';
-    else if (!f('ch01.powered')) t = 'The breaker panel is in the utility alcove on the east side of the room.';
-    else if (!f('ch01.sawLog')) t = 'The powered door leads north, through the corridor.';
-    else t = 'The Observation Wing door is at the end of the antechamber.';
-    ctx.toast(t, { title: 'Hint', ms: 5000 });
-    ctx.observe('hintsUsed');
+    if (!this.pressed && !f('ch01.refused')) ctx.hint({ targets: ['btn'], label: 'Red button', icon: 'hand' });
+    else if (!f('ch01.powered')) ctx.hint({ targets: ['breaker'], label: 'Breaker panel', icon: 'hand' });
+    else if (!f('ch01.sawLog')) ctx.hint({ targets: ['doorCorr'], label: 'Corridor', icon: 'door' });
+    else ctx.hint({ targets: ['doorObs'], label: 'Observation Wing', icon: 'door' });
   },
+
 
   async onButton(e, ctx) {
     if (e.id !== 'btn') return;

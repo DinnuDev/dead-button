@@ -45,20 +45,19 @@ export default {
     return { 'breakfast page': d.includes('ch03.page1'), 'laundry page': d.includes('ch03.page2'), 'meal log': d.includes('ch03.meallog'), 'door note': d.includes('ch03.doornote') };
   },
 
-  onHint(ctx) {
+  onHint(ctx) {   // visual: marks the thing to read or the way to go (ui/Beacons.js)
     const f = (k) => ctx.flag(k);
-    let t;
     if (!f('ch03.q07open')) {
       const k = this._known(ctx);
-      if (!k['door note']) t = 'There\'s a note taped beside Room 07\'s door on the west side of the Ring.';
-      else if (!k['breakfast page']) t = 'Noor ate at table 3 in the mess hall. Something of hers is still there.';
-      else if (!k['laundry page']) t = 'Her journal page mentions the laundry, east side of the Ring.';
-      else if (!k['meal log']) t = 'ORIEL logged her dinner. The mess hall has a printout on the east wall.';
-      else t = 'Opposite faces of a die add up to seven. Take each Sunday roll away from seven.';
-    } else if (!f('ch03.readLast')) t = 'Noor\'s desk has her journal. Read the last entry.';
-    else t = 'The service lift to L3 is on the north side of the Ring.';
-    ctx.toast(t, { title: 'Hint', ms: 6000 }); ctx.observe('hintsUsed');
+      if (!k['door note']) ctx.hint({ targets: ['q07note'], label: 'Note', icon: 'read' });
+      else if (!k['breakfast page']) ctx.hint({ targets: ['page1'], label: 'Torn page', icon: 'read' });
+      else if (!k['laundry page']) ctx.hint({ targets: ['page2'], label: 'Dryer filter', icon: 'hand' });
+      else if (!k['meal log']) ctx.hint({ targets: ['meallog'], label: 'Meal log', icon: 'eye' });
+      else ctx.hint({ targets: ['q07'], label: 'Room 07', icon: 'lock', picture: 'dice-opposite' });
+    } else if (!f('ch03.readLast')) ctx.hint({ targets: ['journal3'], label: 'Last entry', icon: 'read' });
+    else ctx.hint({ targets: ['doorDown'], label: 'Service lift', icon: 'lift' });
   },
+
 
   async onTrigger(id, ctx) {
     const f = (k) => ctx.flag(k);
