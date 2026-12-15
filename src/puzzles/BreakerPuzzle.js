@@ -10,7 +10,7 @@ export function breakerPuzzle({ capacity = 8 } = {}) {
     { id: 'intercom', name: 'L1 INTERCOM', kw: 1, on: true },
     { id: 'door', name: 'DOOR — OBSERVATION WING', kw: 3, on: false },
   ];
-  let api; let tripped = 0; let rows = {}; let meter, meterText, engage;
+  let api; let tripped = 0; let rows = {}; let meter, meterText, engage, meterBox;
   const total = () => loads.filter((l) => l.on).reduce((a, l) => a + l.kw, 0);
   const draw = () => {
     for (const l of loads) {
@@ -45,8 +45,21 @@ export function breakerPuzzle({ capacity = 8 } = {}) {
       meter = h('div', { class: 'bk-fill' }); meterText = h('div', { class: 'bk-meter-t mono' });
       engage = h('button', { class: 'btn primary', onclick: () => this.engage() }, 'Engage main');
       el.appendChild(h('div', { class: 'bk' }, h('div', { class: 'bk-doc' }, 'Feed L1-B is shared. Exceeding the limit trips the main and resets every breaker.'), list,
-        h('div', { class: 'bk-meter' }, meter), meterText, h('div', { style: 'display:flex;justify-content:flex-end;margin-top:12px' }, engage)));
+        meterBox = h('div', { class: 'bk-meter' }, meter), meterText, h('div', { style: 'display:flex;justify-content:flex-end;margin-top:12px' }, engage)));
       draw();
+    },
+    // Visual hints: light up the rows that matter and mark the meter, instead of explaining.
+    visualHint(n, out) {
+      for (const r of Object.values(rows)) r.row.classList.remove('hint-glow', 'hint-off');
+      engage.classList.remove('hint-pulse');
+      const mark = (ids, cls = 'hint-glow') => ids.forEach((id) => rows[id].row.classList.add(cls));
+      const seg = (kw, label) => `<div class="bk-hseg" style="width:${(kw / capacity) * 100}%"><span>${label}</span></div>`;
+      // Draw the capacity bar over the load meter itself, so the panel never grows and Engage stays on screen.
+      const bar = meterBox.querySelector('.bk-hbar') || meterBox.appendChild(document.createElement('div'));
+      out = { set innerHTML(v) { bar.outerHTML = v; } };
+      if (n === 1) { mark(['cooling']); out.innerHTML = `<div class="bk-hbar">${seg(4, '4 kW · always on')}</div>`; }
+      if (n === 2) { mark(['cooling', 'door']); out.innerHTML = `<div class="bk-hbar">${seg(4, '4')}${seg(3, '3 · door')}<div class="bk-hfree" style="width:${100 / capacity}%">1</div></div>`; }
+      if (n >= 3) { mark(['door']); mark(['lights', 'cameras'], 'hint-off'); engage.classList.add('hint-pulse'); out.innerHTML = '<div class="bk-hbar">' + seg(4, '4') + seg(3, '3') + '<div class="bk-hfree" style="width:12.5%">1</div></div>'; }
     },
     engage() {
       const t = total();

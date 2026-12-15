@@ -1,6 +1,7 @@
 // Chapter 3 — Noor's die lock. A deduction puzzle: the combination is the opposite faces (7 − roll)
 // of three rolls recorded in three different places. Shown with pips and numbers, never colour.
 import { h } from '../ui/Screens.js';
+import { PICTURES } from '../ui/Beacons.js';
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
@@ -14,6 +15,8 @@ export function diceLockPuzzle({ answer = [2, 5, 1], known = {} } = {}) {
       'Breakfast 5, lunch 2, dinner 6. Seven minus each: 2, 5, 1.',
     ],
     get attempts() { return attempts; },
+    // Visual hints: pictures instead of explanations.
+    visualHint(n, out) { out.innerHTML = `<div class="puz-pic">${PICTURES[['dice-opposite', 'dice-places', 'dice-answer'][Math.min(n, 3) - 1]]()}</div>`; },
     mount(el, a) {
       api = a;
       const faces = vals.map((v, i) => {
