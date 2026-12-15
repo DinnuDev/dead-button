@@ -5,7 +5,7 @@
 const PREFIX = 'deadbutton-';
 // Rewritten by tools/build-asset-manifest.mjs on every build. Browsers only look for an update
 // when this file's bytes change, so without it players would keep the first version forever.
-const BUILD = '4d6c95961962';
+const BUILD = '1830e567bf13';
 const CACHE = PREFIX + BUILD;   // this version's own cache; every other game cache is deleted on activate
 
 async function manifest() {
