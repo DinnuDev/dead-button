@@ -13,6 +13,7 @@ import { SaveSystem } from '../save/SaveSystem.js';
 import { settings } from '../settings/Settings.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { HUD } from '../ui/HUD.js';
+import { Beacons } from '../ui/Beacons.js';
 import { ScreenStack } from '../ui/Screens.js';
 import { Menus } from '../ui/Menus.js';
 import { TerminalUI, ArchiveUI, openDocument, openPuzzle, chapterSummary } from '../ui/Overlays.js';
@@ -40,6 +41,7 @@ export class Game {
     this.saves = new SaveSystem();
     this.audio = new AudioEngine();
     this.hud = new HUD(this.input);
+    this.beacons = new Beacons(this);
     this.screens = new ScreenStack(this.input);
     this.menus = new Menus(this);
     this.terminalUI = new TerminalUI(this);
@@ -144,7 +146,7 @@ export class Game {
   }
 
   async startChapter(id, { checkpoint = null, fresh = false, replay = false } = {}) {
-    this.screens.clear();
+    this.screens.clear(); this.beacons.clear();
     document.body.classList.remove('is-menu');
     this.mode = 'loading';
     this.input.enabled = false; this.interaction.setEnabled(false);
@@ -231,6 +233,7 @@ export class Game {
 
   async toMenu() {
     if (this.updateReady) return this.applyUpdate();
+    this.beacons.clear();
     this.dialogue.play([], { interrupt: true, discard: true }); this.timers.clear();
     this.chapter = null; this.mode = 'menu'; this.input.enabled = false; this.input.unlockPointer(); this.interaction.setEnabled(false);
     document.body.classList.add('is-menu');
@@ -257,7 +260,7 @@ export class Game {
       say: (lines, opts) => g.dialogue.play(lines, opts),
       choose: (prompt, opts, o) => g.dialogue.choose(prompt, opts, o),
       wait: (sec) => g.wait(sec), timer: (sec, cb) => g.timer(sec, cb),
-      objective: (text) => { st.data.objectives.main = text; bus.emit('objective', text ? { text } : null); },
+      objective: (text) => { this.sinceProgress = 0; st.data.objectives.main = text; bus.emit('objective', text ? { text } : null); },
       optional: (id, text) => { if (!st.data.objectives.optional.find((o) => o.id === id)) { st.data.objectives.optional.push({ id, text, done: false }); bus.emit('toast', { title: 'Optional', text }); } },
       doneOptional: (id) => { const o = st.data.objectives.optional.find((x) => x.id === id); if (o && !o.done) { o.done = true; st.observe('optionalVisited'); bus.emit('toast', { title: 'Optional complete', text: o.text }); } },
       give: (id) => { const it = ITEMS[id]; if (!it || ctx.has(id)) return; st.data.inventory.items.push({ id, ...it }); bus.emit('sfx', { name: 'pickup' }); bus.emit('toast', { title: 'Taken', text: it.name, kind: 'item' }); },
@@ -287,6 +290,8 @@ export class Game {
       sfx: (name, extra) => bus.emit('sfx', { name, ...extra }),
       ambience: (n) => g.audio.setAmbience(n),
       toast: (text, o = {}) => bus.emit('toast', { text, ...o }),
+      /** Visual hint: mark targets in the world (see ui/Beacons.js). */
+      hint: (spec) => { this.beacons.show(spec); st.observe('hintsUsed'); this.sinceProgress = 0; },
       fx: (name, ms = 700) => { if (settings.get('reducedMotion') && name === 'distort') return; const st2 = document.getElementById('stage'); st2.classList.add(name); if (ms) setTimeout(() => st2.classList.remove(name), ms); },
       fxOff: (name) => document.getElementById('stage').classList.remove(name),
       freeze: (v) => { g.player.frozen = v; },
@@ -320,12 +325,17 @@ export class Game {
         for (const t of [...this.timers]) { t.left -= dt; if (t.left <= 0) { this.timers.delete(t); t.cb(); } }
         this.chapter?.update?.(dt, this.ctx);
         this.state.data.playTime += dt;
+        // Stuck nudge: after 90 s with no new objective, the Hint control pulses (if hints are on).
+        this.sinceProgress = (this.sinceProgress || 0) + dt;
+        const nudge = this.sinceProgress > 90 && this.settings.get('hints') && !this.choiceOpen;
+        if (nudge !== this.nudging) { this.nudging = nudge; document.documentElement.classList.toggle('hint-nudge', nudge); }
         const o = this.state.data.obs; o.distance = Math.round(this.player.distance); o.idleLongest = Math.max(o.idleLongest, Math.round(this.player.idle));
       } else if (this.mode === 'cutscene' || this.mode === 'loading') {
         this.world.update(dt);
         for (const t of [...this.timers]) { t.left -= dt; if (t.left <= 0) { this.timers.delete(t); t.cb(); } }
       }
       this.renderer.render();
+      this.beacons.update();
       this.renderer.adapt(dt);
       this.hud.setFps(this.renderer.fps);
       this.input.endFrame();
