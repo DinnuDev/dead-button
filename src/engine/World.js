@@ -62,7 +62,7 @@ export class World {
     this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     this.scene.remove(this.root);
     disposeMaterials(); disposeTextTextures();
-    this.root = null; this.colliders = []; this.interactables.clear(); this.props.clear(); this.doors.clear(); this.lights.clear();
+    this.root = null; this.colliders = []; this.allProps = []; this.interactables.clear(); this.props.clear(); this.doors.clear(); this.lights.clear();
     this.triggers = []; this.animators.clear();
   }
 
@@ -255,6 +255,7 @@ export class World {
     g.position.set(p.x, p.y ?? 0, p.z);
     g.rotation.y = (p.rot ?? 0) * DEG;
     const rec = { data: p, group: g, colliders: [], state: p.dead ? 'dead' : 'live', pressT: 0 };
+    (this.allProps ||= []).push(rec);   // every prop, named or not (used by tools/check-levels.mjs)
     const out = builder(g, p, rec) || {};
     Object.assign(rec, out, { colliders: [] });
     this.root.add(g);
